@@ -1222,6 +1222,8 @@
     
       return {
         sizeEntry: recommendedSize,
+        fitAdjustmentUnavailable:
+          product?.fitType === 'SIZE_UP_HALF' && !isSizedUp,
         confidence: null,
         toeBoxScore: null,
         midfootScore: null,
@@ -3184,6 +3186,10 @@
               ${rec.isSizedUp ? `
                 <span class="inline-block bg-amber-300 text-[#111111] text-[10px] font-black px-2.5 py-1 rounded-[6px]">
                   ↑ แนะนำเผื่อ +0.5 US ตามทรงรองเท้ารุ่นนี้
+                </span>
+              ` : rec.fitAdjustmentUnavailable ? `
+                <span class="inline-block bg-amber-100 text-amber-900 text-[10px] font-black px-2.5 py-1 rounded-[6px]">
+                  ไม่สามารถเพิ่มไซซ์ได้ เนื่องจากเกินช่วงตาราง
                 </span>
               ` : `
                 <span class="inline-block bg-white text-[#111111] text-[10px] font-black px-2.5 py-1 rounded-[6px]">

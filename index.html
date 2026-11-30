@@ -731,28 +731,35 @@
         soldOutSizes: []
       }
     ];
-
-    // US / UK / EU / CM International Size Reference Chart
+  
+    // adidas Men's Footwear Size Chart
+    // Source: Official adidas size chart
     const SIZE_CHART = [
-      { us: '7', uk: '6.5', eu: '40', cm: 25.0 },
-      { us: '7.5', uk: '7', eu: '40 2/3', cm: 25.5 },
-      { us: '8', uk: '7.5', eu: '41 1/3', cm: 26.0 },
-      { us: '8.5', uk: '8', eu: '42', cm: 26.5 },
-      { us: '9', uk: '8.5', eu: '42 2/3', cm: 27.0 },
-      { us: '9.5', uk: '9', eu: '43 1/3', cm: 27.5 },
-      { us: '10', uk: '9.5', eu: '44', cm: 28.0 },
-      { us: '10.5', uk: '10', eu: '44 2/3', cm: 28.5 },
-      { us: '11', uk: '10.5', eu: '45 1/3', cm: 29.0 },
-      { us: '11.5', uk: '11', eu: '46', cm: 29.5 }
+      { us: '7',   uk: '6.5', eu: '40',      cm: 24.6 },
+      { us: '7.5', uk: '7',   eu: '40 2/3',  cm: 25.0 },
+      { us: '8',   uk: '7.5', eu: '41 1/3',  cm: 25.5 },
+      { us: '8.5', uk: '8',   eu: '42',      cm: 25.9 },
+      { us: '9',   uk: '8.5', eu: '42 2/3',  cm: 26.3 },
+      { us: '9.5', uk: '9',   eu: '43 1/3',  cm: 26.7 },
+      { us: '10',  uk: '9.5', eu: '44',      cm: 27.1 },
+      { us: '10.5',uk: '10',  eu: '44 2/3',  cm: 27.6 },
+      { us: '11',  uk: '10.5',eu: '45 1/3',  cm: 28.0 },
+      { us: '11.5',uk: '11',  eu: '46',      cm: 28.4 }
     ];
 
+    
     const REFERENCE_SHOES = [
-      { id: 'ref-ultraboost', name: 'adidas Ultraboost / Supernova', offsetCm: 0.0 },
-      { id: 'ref-samba', name: 'adidas Samba / Adios Pro', offsetCm: -0.35 },
-      { id: 'ref-pegasus', name: 'Nike Pegasus / Vomero', offsetCm: -0.1 },
-      { id: 'ref-asics', name: 'ASICS Novablast / Nimbus', offsetCm: 0.0 },
-      { id: 'ref-casual', name: 'รองเท้าผ้าใบทั่วไป', offsetCm: 0.0 }
+      { id: 'ref-ultraboost', name: 'adidas Ultraboost' },
+      { id: 'ref-supernova', name: 'adidas Supernova' },
+      { id: 'ref-samba', name: 'adidas Samba' },
+      { id: 'ref-adios', name: 'adidas Adizero Adios Pro' },
+      { id: 'ref-pegasus', name: 'Nike Pegasus' },
+      { id: 'ref-vomero', name: 'Nike Vomero' },
+      { id: 'ref-asics-novablast', name: 'ASICS Novablast' },
+      { id: 'ref-asics-nimbus', name: 'ASICS Nimbus' },
+      { id: 'ref-casual', name: 'รองเท้าผ้าใบทั่วไป' }
     ];
+
 
     const WIDTH_LABELS = { narrow: 'หน้าเท้าแคบ', regular: 'หน้าเท้าปกติ', wide: 'หน้าเท้ากว้าง' };
     const ARCH_LABELS = { flat: 'เท้าแบน', normal: 'อุ้งเท้าปกติ', high: 'อุ้งเท้าสูง' };
@@ -903,13 +910,10 @@
       return SIZE_CHART.find(s => String(s.us) === String(usSize)) || SIZE_CHART[4];
     }
 
+    
     function getBaselineSizeEntry(profile) {
-      let effectiveCm = parseFloat(profile.lengthCm);
-      if (profile.preference === 'roomy') effectiveCm += 0.4;
-      else if (profile.preference === 'snug') effectiveCm -= 0.15;
-      if (profile.width === 'wide') effectiveCm += 0.45;
-      else if (profile.width === 'narrow') effectiveCm -= 0.15;
-      if (profile.arch === 'flat') effectiveCm += 0.2;
+      return calculatePersonalizedSize(null, profile).sizeEntry;
+    }
 
       let best = SIZE_CHART[0];
       let minDiff = Infinity;
@@ -1125,60 +1129,98 @@
     // -----------------------------------------------------------------------
     // 5. PERSONALIZED SIZE RECOMMENDATION ALGORITHM
     // -----------------------------------------------------------------------
+      
     function calculatePersonalizedSize(product, profile) {
-      let effectiveCm = parseFloat(profile.lengthCm);
-
-      if (profile.preference === 'roomy') effectiveCm += 0.4;
-      else if (profile.preference === 'snug') effectiveCm -= 0.15;
-
-      if (profile.width === 'wide') effectiveCm += 0.45;
-      else if (profile.width === 'narrow') effectiveCm -= 0.15;
-
-      if (profile.arch === 'flat') effectiveCm += 0.2;
-
-      let modelAdjustmentNote = '';
-      if (product.fitType === 'SIZE_UP_HALF') {
-        if (profile.width === 'narrow' && profile.preference === 'snug') {
-          effectiveCm += 0.15;
-          modelAdjustmentNote = `รุ่น ${product.name} ทรงหน้าค่อนข้างกระชับ แต่เนื่องจากคุณหน้าเท้าแคบและชอบใส่กระชับ จึงปรับเผื่อเพียงเล็กน้อย`;
-        } else {
-          effectiveCm += 0.5;
-          modelAdjustmentNote = `รุ่น ${product.name} มีทรงหน้าเท้าเรียวและกระชับเฉพาะตัว ระบบจึงบวกเผื่อ +0.5 US เพื่อป้องกันการบีบหน้าเท้า`;
-        }
+      const footLength = Number(profile.lengthCm);
+    
+      if (!Number.isFinite(footLength) || footLength <= 0) {
+        throw new Error('กรุณากรอกความยาวเท้าให้ถูกต้อง');
+      }
+    
+      const chart = [...SIZE_CHART].sort((a, b) => a.cm - b.cm);
+    
+      if (
+        footLength < chart[0].cm ||
+        footLength > chart[chart.length - 1].cm
+      ) {
+        throw new Error('ความยาวเท้าอยู่นอกช่วงไซซ์ที่ระบบรองรับ');
+      }
+    
+      // Find exact match first
+      const exactMatch = chart.find(
+        entry => entry.cm === footLength
+      );
+    
+      let bestMatch;
+    
+      if (exactMatch) {
+        bestMatch = exactMatch;
       } else {
-        modelAdjustmentNote = `รุ่น ${product.name} ออกแบบทรงมาตรฐาน (ใส่ตรงไซซ์) หน้าเท้าสมดุล จึงแนะนำไซซ์ที่ตรงกับความยาวเท้าจริงของคุณ`;
-      }
-
-      let bestMatch = SIZE_CHART[0];
-      let minDiff = Infinity;
-
-      for (const entry of SIZE_CHART) {
-        const diff = Math.abs(entry.cm - effectiveCm);
-        if (diff < minDiff || (diff === minDiff && entry.cm >= effectiveCm)) {
-          minDiff = diff;
-          bestMatch = entry;
+        // Find the two sizes surrounding the foot length
+        let lower = null;
+        let upper = null;
+    
+        for (let i = 0; i < chart.length - 1; i++) {
+          if (
+            footLength > chart[i].cm &&
+            footLength < chart[i + 1].cm
+          ) {
+            lower = chart[i];
+            upper = chart[i + 1];
+            break;
+          }
+        }
+    
+        if (!lower || !upper) {
+          throw new Error('ไม่สามารถระบุไซซ์จากตารางได้');
+        }
+    
+        if (profile.preference === 'snug') {
+          bestMatch = lower;
+        } else if (profile.preference === 'roomy') {
+          bestMatch = upper;
+        } else {
+          bestMatch =
+            (footLength - lower.cm) <=
+            (upper.cm - footLength)
+              ? lower
+              : upper;
         }
       }
-
-      const confidence = Math.max(91, Math.min(99, Math.round(99 - minDiff * 12)));
-      const rawDiff = bestMatch.cm - parseFloat(profile.lengthCm);
-      const toeBoxScore = Math.min(96, Math.max(70, Math.round(75 + rawDiff * 24 - (profile.width === 'wide' ? 7 : 0))));
-      const midfootScore = product.id === 'adios-pro-4' ? 94 : (product.id === 'ultraboost-5x' ? 91 : 88);
-      const heelScore = 92;
-      const clearanceMm = Math.max(6, Math.min(16, Math.round(rawDiff * 10 + 7)));
-
+    
+      let modelAdjustmentNote =
+        `แนะนำ US ${bestMatch.us} จากความยาวเท้า ` +
+        `${footLength.toFixed(1)} CM โดยอ้างอิงตารางไซซ์ adidas`;
+    
+      if (profile.preference === 'snug') {
+        modelAdjustmentNote +=
+          ' และเลือกแนวทางการสวมใส่แบบกระชับ';
+      } else if (profile.preference === 'roomy') {
+        modelAdjustmentNote +=
+          ' และเลือกแนวทางการสวมใส่แบบเผื่อพื้นที่';
+      } else {
+        modelAdjustmentNote +=
+          ' และเลือกไซซ์ที่ใกล้เคียงกับความยาวเท้ามากที่สุด';
+      }
+    
+      if (profile.width === 'wide') {
+        modelAdjustmentNote +=
+          ' ควรตรวจสอบพื้นที่บริเวณหน้าเท้าเพิ่มเติม';
+      }
+    
       return {
         sizeEntry: bestMatch,
-        confidence,
-        toeBoxScore,
-        midfootScore,
-        heelScore,
-        clearanceMm,
+        confidence: null,
+        toeBoxScore: null,
+        midfootScore: null,
+        heelScore: null,
+        clearanceMm: null,
         modelAdjustmentNote,
-        isSizedUp: product.fitType === 'SIZE_UP_HALF' && !(profile.width === 'narrow' && profile.preference === 'snug')
+        isSizedUp: false
       };
     }
 
+  
     // -----------------------------------------------------------------------
     // 6. ROUTER & NAVIGATION
     // -----------------------------------------------------------------------
@@ -1693,7 +1735,7 @@
               ${rec ? `
                 <div class="mt-2.5 px-2.5 py-1.5 rounded-[8px] bg-emerald-50 border border-emerald-200 flex items-center justify-between text-[11px] font-extrabold text-emerald-900">
                   <span class="flex items-center gap-1">${ICONS.check} แนะนำไซซ์: US ${rec.sizeEntry.us}</span>
-                  <span>พอดี ${rec.confidence}%</span>
+                  <span>อ้างอิงตารางไซซ์ adidas</span>
                 </div>
               ` : ''}
             </div>
@@ -1833,7 +1875,7 @@
               <div class="mb-3 p-3.5 rounded-[12px] bg-[#111111] text-white">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-black text-[#00C853] flex items-center gap-1">
-                    ${ICONS.sparkles} ไซซ์ที่แนะนำสำหรับคุณ · พอดี ${rec.confidence}%
+                    ${ICONS.sparkles} ไซซ์ที่แนะนำสำหรับคุณ · อ้างอิงตารางไซซ์ adidas
                   </span>
                   <button onclick="openSizeFinderForProduct('${product.id}')" class="text-[11px] font-bold underline text-neutral-300">แก้ข้อมูลเท้า</button>
                 </div>
@@ -1987,7 +2029,7 @@
           </span>
           ${rec ? `
             <p class="text-xs font-black text-[#00C853] mt-1">แนะนำ US ${rec.sizeEntry.us}</p>
-            <p class="text-[10px] text-[#6B7280]">พอดี ${rec.confidence}%</p>
+            <p class="text-[10px] text-[#6B7280]">อ้างอิงตารางไซซ์ adidas</p>
           ` : `
             <button onclick="openSizeFinderForProduct('${p.id}')" class="block mt-1 text-[10px] font-extrabold text-[#0066CC] underline">
               วัดไซซ์ของคุณ →
@@ -2414,7 +2456,7 @@
                         </div>
                         <div class="text-right shrink-0">
                           <span class="bg-[#111111] text-white text-xs font-black px-2.5 py-1 rounded-[6px] inline-block">US ${calc.sizeEntry.us}</span>
-                          <span class="block text-[9px] font-bold text-[#00C853] mt-0.5">พอดี ${calc.confidence}%</span>
+                          <span class="block text-[9px] font-bold text-[#00C853] mt-0.5">อ้างอิงตารางไซซ์ adidas</span>
                         </div>
                       </button>
                     `;
@@ -2886,8 +2928,14 @@
                 </svg>
               </div>
 
-              <input type="range" min="24.0" max="29.5" step="0.5" value="${fp.lengthCm}" oninput="updateFootLength(this.value)" />
-
+              <input
+                type="range"
+                min="20.0"
+                max="32.0"
+                step="0.1"
+                value="${fp.lengthCm}"
+                oninput="updateFootLength(this.value)"
+              />
               <div class="flex gap-1.5 overflow-x-auto no-scrollbar mt-1.5">
                 ${presetLengths.map(cm => `
                   <button onclick="updateFootLength(${cm}); renderSizeFinderStep1()" class="px-2.5 py-1 rounded-[6px] border text-[11px] font-bold shrink-0 ${fp.lengthCm === cm ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F5F6F7] text-[#111111] border-[#E5E7EB]'}">
@@ -3026,21 +3074,28 @@
       renderSizeFinderStep1();
     }
 
-    function submitFootInfoAndRecommend() {
+    function submitFootInfoAndRecommend() 
+      // Require actual foot measurement for size calculation
       if (state.fitInputMode === 'shoe') {
-        const refEntry = getSizeEntry(state.refShoe.usSize);
-        const refModel = REFERENCE_SHOES.find(r => r.id === state.refShoe.modelId) || REFERENCE_SHOES[0];
-        let derivedCm = refEntry.cm + refModel.offsetCm;
-        if (state.refShoe.fitFeel === 'tight') derivedCm += 0.35;
-        else if (state.refShoe.fitFeel === 'loose') derivedCm -= 0.35;
-        state.footProfile.lengthCm = Math.max(24.0, Math.min(29.5, Math.round(derivedCm * 2) / 2));
+        showToast('กรุณาวัดความยาวเท้าจริงเพื่อคำนวณไซซ์');
+        return;
       }
-
+    
+      const footLength = Number(state.footProfile.lengthCm);
+    
+      if (!Number.isFinite(footLength) || footLength <= 0) {
+        showToast('กรุณากรอกความยาวเท้าให้ถูกต้อง');
+        return;
+      }
+    
       state.footProfile.configured = true;
+    
       PRODUCTS.forEach(p => {
-        state.recommendedByProduct[p.id] = calculatePersonalizedSize(p, state.footProfile);
+        state.recommendedByProduct[p.id] =
+          calculatePersonalizedSize(p, state.footProfile);
       });
-
+    
+      // โค้ดส่วนแสดงผลลัพธ์เดิมตั้งแต่ตรงนี้ลงไป
       document.getElementById('step-tab-1').className = 'py-2.5 px-3 border-r border-[#E5E7EB] text-[#6B7280] flex items-center justify-center gap-1.5 font-bold';
       document.getElementById('step-tab-2').className = 'py-2.5 px-3 bg-white text-[#111111] flex items-center justify-center gap-1.5 font-black';
 
@@ -3049,10 +3104,6 @@
       // CASE A: General Foot Passport Result (No specific shoe)
       if (!targetProduct) {
         const baseSize = getBaselineSizeEntry(state.footProfile);
-        const sampleModels = ['boston-13', 'adios-pro-4', 'samba-og'].map(id => {
-          const p = PRODUCTS.find(x => x.id === id);
-          return { p, rec: state.recommendedByProduct[id] };
-        });
 
         document.getElementById('size-finder-content').innerHTML = `
           <div class="animate-fade-in space-y-4 pb-4">
@@ -3073,25 +3124,12 @@
               </div>
 
               <p class="text-[11px] text-neutral-300 mt-2.5 leading-relaxed">
-                ระบบจะปรับไซซ์ให้อัตโนมัติตามรูปทรงรองเท้าแต่ละรุ่น เช่น รุ่นหน้าเท้าเรียวจะบวกเผื่อ +0.5 US ให้ทันที
+                ระบบใช้ความยาวเท้าของคุณเทียบกับตารางไซซ์ adidas
+                และแสดงไซซ์อ้างอิงสำหรับการเลือกซื้อรองเท้า
+                โดยสามารถพิจารณาความกระชับและรูปทรงหน้าเท้าเพิ่มเติมได้
               </p>
             </div>
 
-            <!-- Example Adjustments Across Models -->
-            <div class="p-3.5 rounded-[12px] border border-[#E5E7EB] bg-white space-y-2.5">
-              <p class="text-xs font-black">ตัวอย่างไซซ์แนะนำแยกตามทรงรองเท้า</p>
-              <div class="divide-y divide-[#E5E7EB]">
-                ${sampleModels.map(({ p, rec }) => `
-                  <div class="py-2 flex items-center justify-between gap-2 text-xs">
-                    <div class="min-w-0">
-                      <p class="font-black uppercase truncate">${p.name}</p>
-                      <p class="text-[10px] text-[#6B7280]">${p.fitBadgeTh}</p>
-                    </div>
-                    <span class="shrink-0 bg-[#F5F6F7] border border-[#E5E7EB] px-2.5 py-1 rounded-[6px] font-black">US ${rec.sizeEntry.us}</span>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
 
             <div class="space-y-2 pt-1">
               <button onclick="finishGeneralSizeFinder()" class="w-full h-12 bg-[#111111] text-white px-4 rounded-[10px] text-xs font-black flex items-center justify-between hover:bg-neutral-800">
@@ -3114,7 +3152,7 @@
           <div class="p-4 rounded-[14px] bg-[#111111] text-white">
             <div class="flex items-center justify-between mb-2">
               <span class="bg-[#00C853] text-[#111111] text-[10px] font-black px-2 py-0.5 rounded-[4px]">
-                ความพอดี ${rec.confidence}%
+                คำแนะนำจากตารางไซซ์
               </span>
               <span class="text-[11px] text-neutral-300 font-bold">
                 เท้าของคุณ: ${state.footProfile.lengthCm.toFixed(1)} CM · ${WIDTH_LABELS[state.footProfile.width]}
@@ -3140,42 +3178,10 @@
             </div>
           </div>
 
-          <!-- 2D Top-Down Shoe Last Fit Overlay -->
-          <div class="p-3.5 rounded-[12px] border border-[#E5E7EB] bg-[#F5F6F7]">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] font-black text-[#111111]">ภาพจำลองพื้นที่ภายในรองเท้า</span>
-              <span class="text-[10px] font-extrabold text-[#0066CC]">พื้นที่เหลือปลายนิ้ว ~${rec.clearanceMm} มม.</span>
-            </div>
-            <svg viewBox="0 0 300 95" class="w-full h-20">
-              <path d="M35,48 C35,20 95,14 165,16 C225,18 272,26 272,48 C272,70 225,78 165,80 C95,82 35,76 35,48 Z"
-                    fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
-              <path d="M42,48 C42,27 92,23 155,25 C205,27 236,33 236,48 C236,63 205,69 155,71 C92,73 42,69 42,48 Z"
-                    fill="#00C853" fill-opacity="0.18" stroke="#00C853" stroke-width="1.8" stroke-dasharray="4 2"/>
-              <line x1="238" y1="26" x2="238" y2="70" stroke="#0066CC" stroke-width="1.5" stroke-dasharray="2 2"/>
-              <text x="242" y="51" font-size="8" font-weight="900" fill="#0066CC" font-family="Inter">+${rec.clearanceMm}mm</text>
-              <text x="68" y="51" font-size="8" font-weight="800" fill="#111111" font-family="Noto Sans Thai, Inter">เท้าของคุณ (${state.footProfile.lengthCm.toFixed(1)} CM)</text>
-            </svg>
-          </div>
-
           <!-- Plain-Language Explanation -->
           <div class="p-3.5 rounded-[12px] border border-[#E5E7EB] bg-white">
             <p class="text-[10px] font-black text-[#6B7280] mb-1">เหตุผลที่แนะนำไซซ์นี้</p>
             <p class="text-xs text-[#111111] leading-relaxed">${rec.modelAdjustmentNote}</p>
-
-            <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-[#E5E7EB] text-center">
-              <div>
-                <p class="text-[10px] text-[#6B7280] font-bold">หน้าเท้า</p>
-                <p class="text-xs font-black text-[#111111] mt-0.5">${rec.toeBoxScore}% พอดี</p>
-              </div>
-              <div class="border-x border-[#E5E7EB]">
-                <p class="text-[10px] text-[#6B7280] font-bold">กลางเท้า</p>
-                <p class="text-xs font-black text-[#111111] mt-0.5">${rec.midfootScore}% กระชับ</p>
-              </div>
-              <div>
-                <p class="text-[10px] text-[#6B7280] font-bold">ส้นเท้า</p>
-                <p class="text-xs font-black text-[#111111] mt-0.5">${rec.heelScore}% ล็อกแน่น</p>
-              </div>
-            </div>
           </div>
 
           <!-- Action CTAs -->

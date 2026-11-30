@@ -842,7 +842,7 @@
         {
           id: 'notif-fit',
           title: 'ห้องลองรองเท้าอัจฉริยะพร้อมใช้งาน',
-          desc: 'วัดขนาดเท้าหรือเทียบจากรองเท้าคู่เดิมเพื่อรับคำแนะนำไซซ์ที่แม่นยำทั้ง 10 รุ่น',
+          desc: 'วัดความยาวเท้าเพื่อรับคำแนะนำไซซ์อ้างอิงสำหรับรองเท้าทั้ง 10 รุ่น',
           time: 'เมื่อสักครู่',
           unread: true,
           action: 'fitting'
@@ -1117,7 +1117,7 @@
     // -----------------------------------------------------------------------
     // 5. PERSONALIZED SIZE RECOMMENDATION ALGORITHM
     // -----------------------------------------------------------------------
-      
+    
     function calculatePersonalizedSize(product, profile) {
       const footLength = Number(profile.lengthCm);
     
@@ -1134,7 +1134,7 @@
         throw new Error('ความยาวเท้าอยู่นอกช่วงไซซ์ที่ระบบรองรับ');
       }
     
-      // Find exact match first
+      // STEP 1: คำนวณไซซ์พื้นฐานจากความยาวเท้า
       const exactMatch = chart.find(
         entry => entry.cm === footLength
       );
@@ -1144,7 +1144,6 @@
       if (exactMatch) {
         bestMatch = exactMatch;
       } else {
-        // Find the two sizes surrounding the foot length
         let lower = null;
         let upper = null;
     
@@ -1176,39 +1175,64 @@
         }
       }
     
-      let modelAdjustmentNote =
-        `แนะนำ US ${bestMatch.us} จากความยาวเท้า ` +
-        `${footLength.toFixed(1)} CM โดยอ้างอิงตารางไซซ์ adidas`;
+      // STEP 2: ปรับไซซ์ตามลักษณะของรองเท้าแต่ละรุ่น
+      let recommendedSize = bestMatch;
+      let isSizedUp = false;
+      let modelAdjustmentNote = '';
     
-      if (profile.preference === 'snug') {
-        modelAdjustmentNote +=
-          ' และเลือกแนวทางการสวมใส่แบบกระชับ';
-      } else if (profile.preference === 'roomy') {
-        modelAdjustmentNote +=
-          ' และเลือกแนวทางการสวมใส่แบบเผื่อพื้นที่';
+      if (product && product.fitType === 'SIZE_UP_HALF') {
+        const currentIndex = chart.findIndex(
+          entry => String(entry.us) === String(bestMatch.us)
+        );
+    
+        if (currentIndex >= 0 && currentIndex < chart.length - 1) {
+          recommendedSize = chart[currentIndex + 1];
+          isSizedUp = true;
+    
+          modelAdjustmentNote =
+            `รุ่นนี้แนะนำเผื่อไซซ์ +0.5 US ` +
+            `จากไซซ์พื้นฐาน US ${bestMatch.us} ` +
+            `เป็น US ${recommendedSize.us}`;
+        } else {
+          modelAdjustmentNote =
+            'รุ่นนี้มีคำแนะนำให้เผื่อ +0.5 US แต่ไซซ์พื้นฐานอยู่ที่ขนาดสูงสุดของตาราง ระบบจึงไม่สามารถเพิ่มไซซ์ได้';
+        }
+      } else if (product && product.fitType === 'TRUE_TO_SIZE') {
+        modelAdjustmentNote =
+          `รุ่นนี้แนะนำใส่ตรงไซซ์มาตรฐาน US ${bestMatch.us}`;
       } else {
-        modelAdjustmentNote +=
-          ' และเลือกไซซ์ที่ใกล้เคียงกับความยาวเท้ามากที่สุด';
+        modelAdjustmentNote =
+          `แนะนำ US ${bestMatch.us} จากตารางไซซ์ adidas`;
       }
     
+      // STEP 3: เพิ่มคำอธิบายตามความชอบในการสวมใส่
+      if (profile.preference === 'snug') {
+        modelAdjustmentNote +=
+          ' โดยอ้างอิงความต้องการสวมใส่แบบกระชับ';
+      } else if (profile.preference === 'roomy') {
+        modelAdjustmentNote +=
+          ' โดยอ้างอิงความต้องการพื้นที่บริเวณหน้าเท้าเพิ่มเติม';
+      }
+    
+      // STEP 4: แจ้งเตือนกรณีหน้าเท้ากว้าง
       if (profile.width === 'wide') {
         modelAdjustmentNote +=
-          ' ควรตรวจสอบพื้นที่บริเวณหน้าเท้าเพิ่มเติม';
+          ' ควรตรวจสอบความกว้างบริเวณหน้าเท้าก่อนตัดสินใจ';
       }
     
       return {
-        sizeEntry: bestMatch,
+        sizeEntry: recommendedSize,
         confidence: null,
         toeBoxScore: null,
         midfootScore: null,
         heelScore: null,
         clearanceMm: null,
         modelAdjustmentNote,
-        isSizedUp: false
+        isSizedUp
       };
     }
 
-  
+
     // -----------------------------------------------------------------------
     // 6. ROUTER & NAVIGATION
     // -----------------------------------------------------------------------
@@ -1418,7 +1442,7 @@
                   ${state.footProfile.configured ? `ข้อมูลเท้าของคุณ: ${state.footProfile.lengthCm.toFixed(1)} CM · ${WIDTH_LABELS[state.footProfile.width]}` : 'วัดขนาดเท้าเพื่อค้นหาไซซ์ที่พอดี'}
                 </p>
                 <p class="text-[11px] text-[#6B7280] truncate">
-                  ${state.footProfile.configured ? 'ดูตารางไซซ์แนะนำครบทั้ง 10 รุ่นได้ในหน้าโปรไฟล์' : 'รองรับทั้งวัดความยาวเท้าและเทียบจากรองเท้าคู่เดิม'}
+                  ${state.footProfile.configured ? 'ดูตารางไซซ์แนะนำครบทั้ง 10 รุ่นได้ในหน้าโปรไฟล์' : 'วัดความยาวเท้าจริงเพื่อค้นหาไซซ์อ้างอิง'}
                 </p>
               </div>
             </div>
@@ -1879,7 +1903,7 @@
                   <span class="w-8 h-8 rounded-[8px] bg-white border border-[#E5E7EB] flex items-center justify-center text-[#111111]">${ICONS.ruler}</span>
                   <div>
                     <p class="text-xs font-black">ค้นหาไซซ์ที่พอดีกับคุณ</p>
-                    <p class="text-[10px] text-[#6B7280]">ระบุความยาวเท้า หรือเทียบจากรองเท้าคู่เดิม</p>
+                    <p class="text-[10px] text-[#6B7280]">วัดความยาวเท้าจริงเพื่อค้นหาไซซ์ที่เหมาะสม</p>
                   </div>
                 </div>
                 <span class="text-xs font-black text-[#0066CC]">เริ่มวัด →</span>
@@ -2881,17 +2905,15 @@
       document.getElementById('size-finder-content').innerHTML = `
         <div class="animate-fade-in space-y-4 pb-4">
           ${contextBannerHtml}
-
-          <!-- Dual-Mode Switcher: Measure CM vs Compare Current Shoe -->
-          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-[10px] bg-[#F5F6F7] border border-[#E5E7EB]">
-            <button onclick="setFitInputMode('measure')" class="py-2 px-2.5 rounded-[8px] text-xs font-black flex items-center justify-center gap-1.5 ${state.fitInputMode === 'measure' ? 'bg-[#111111] text-white' : 'text-[#6B7280]'}">
+          
+          <div class="p-3 rounded-[10px] bg-[#F5F6F7] border border-[#E5E7EB]">
+            <div class="flex items-center gap-2">
               ${ICONS.ruler}
-              <span>วัดความยาวเท้า (CM)</span>
-            </button>
-            <button onclick="setFitInputMode('shoe')" class="py-2 px-2.5 rounded-[8px] text-xs font-black flex items-center justify-center gap-1.5 ${state.fitInputMode === 'shoe' ? 'bg-[#111111] text-white' : 'text-[#6B7280]'}">
-              ${ICONS.shoe}
-              <span>เทียบจากคู่เดิม</span>
-            </button>
+              <span class="text-xs font-black">วัดความยาวเท้าจริง (CM)</span>
+            </div>
+            <p class="text-[11px] text-[#6B7280] mt-1">
+              กรุณาวัดความยาวเท้าก่อนรับคำแนะนำไซซ์
+            </p>
           </div>
 
           ${state.fitInputMode === 'measure' ? `
